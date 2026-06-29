@@ -1,0 +1,141 @@
+# ═══════════════════════════════════════════════════════════════════
+#  net2app / IPTSP — Docker Compose (Local Development)
+#
+#  Quick Start (core services only):
+#    docker compose up -d
+#  Quick Start (with Asterisk PBX):
+#    docker compose --profile full up -d
+#  View logs:
+#    docker compose logs -f
+#  Stop:
+#    docker compose down
+#
+#  Services:
+#    • Asterisk PBX     — SIP proxy & call routing (ports 5060, 5080, 5038)
+#    • Kamailio API     — Subscriber + device management API (port 3001)
+#    • Auth API         — User auth, orders, billing (port 3002)
+#    • Web App          — React + Vite dev server (port 5173)
+#
+#  Access:
+#    • Web Dashboard:   http://localhost:5173
+#    • Kamailio API:    http://localhost:3001/health
+#    • Auth API:        http://localhost:3002/health
+#    • Asterisk AMI:    localhost:5038  (admin / AdminPassword123)
+#
+#  ⚠️  Asterisk uses host networking for proper SIP/RTP handling.
+#     Only supported on Linux. On macOS/Windows, run Asterisk natively
+#     and comment out the asterisk service below.
+# ═══════════════════════════════════════════════════════════════════
+
+services:
+  # ──────────────────────────────────────────────────────────────
+  #  Asterisk PBX — SIP proxy, call routing, WireGuard integration
+  # ──────────────────────────────────────────────────────────────
+  asterisk:
+    image: andrius/asterisk:latest
+    container_name: net2app-asterisk
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      # Mount config files from host for easy editing
+      - ./configs/asterisk-pjsip-iptsp.conf:/etc/asterisk/pjsip.conf:ro
+      - ./configs/asterisk-extensions-iptsp.conf:/etc/asterisk/extensions.conf:ro
+      - asterisk-logs:/var/log/asterisk
+      - asterisk-spool:/var/spool/asterisk
+    environment:
+      - TZ=UTC
+    healthcheck:
+      test: ["CMD", "asterisk", "-rx", "core show version"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    profiles:
+      - full
+      - asterisk
+
+  # ──────────────────────────────────────────────────────────────
+  #  Kamailio API — SIP subscriber + device management (port 3001)
+  # ──────────────────────────────────────────────────────────────
+  kamailio-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.kamailio-api
+    container_name: net2app-kamailio-api
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    volumes:
+      # Bind mount source for hot reload (Node 22+ --watch flag handles restarts)
+      - ./kamailio-api-server.js:/app/kamailio-api-server.js:ro
+      # Persist devices and DB data
+      - kamailio-data:/var/lib/kamailio
+    environment:
+      - HOST=0.0.0.0
+      - PORT=3001
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3001/health',r=>{process.exit(r.statusCode===200?0:1)})"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────────────────────────────────
+  #  Auth API — User auth, orders, billing (port 3002)
+  # ──────────────────────────────────────────────────────────────
+  auth-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.auth-api
+    container_name: net2app-auth-api
+    restart: unless-stopped
+    ports:
+      - "3002:3002"
+    volumes:
+      # Bind mount source for hot reload (Node 22+ --watch flag handles restarts)
+      - ./auth-server.js:/app/auth-server.js:ro
+      # Persist SQLite database
+      - auth-data:/app/data
+    environment:
+      - HOST=0.0.0.0
+      - AUTH_PORT=3002
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3002/health',r=>{process.exit(r.statusCode===200?0:1)})"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────────────────────────────────
+  #  Web App — React + Vite dev server (port 5173)
+  # ──────────────────────────────────────────────────────────────
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    container_name: net2app-web
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    volumes:
+      # Mount source + public for hot module replacement (HMR)
+      - ./src:/app/src:ro
+      - ./public:/app/public:ro
+      - ./index.html:/app/index.html:ro
+      - ./vite.config.ts:/app/vite.config.ts:ro
+      - ./tsconfig.json:/app/tsconfig.json:ro
+      # Anonymous volume to preserve node_modules from build
+      - /app/node_modules
+    environment:
+      - NODE_ENV=development
+      # Vite polls for file changes when running in Docker
+      - CHOKIDAR_USEPOLLING=true
+      - WATCHPACK_POLLING=true
+    depends_on:
+      kamailio-api:
+        condition: service_healthy
+      auth-api:
+        condition: service_healthy
+
+volumes:
+  asterisk-logs:
+  asterisk-spool:
+  kamailio-data:
+  auth-data:

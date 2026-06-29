@@ -31,7 +31,7 @@ import nodemailer from 'nodemailer';
 const DB_PATH = path.join(import.meta.dirname, 'data', 'auth.db');
 const JWT_SECRET = process.env.JWT_SECRET || 'net2app_jwt_secret_change_in_production';
 const PORT = parseInt(process.env.AUTH_PORT, 10) || 3002;
-const HOST = '127.0.0.1';
+const HOST = process.env.HOST || '127.0.0.1'; // bind to localhost for security; set HOST=0.0.0.0 for Docker
 
 const ADMIN_USERNAME = 'superadmin';
 const ADMIN_PASSWORD = 'admin123';

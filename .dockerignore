@@ -1,0 +1,11 @@
+node_modules
+dist
+*.local
+.env
+.env.*
+.DS_Store
+*.log
+.git
+.gitignore
+client-iso/builds
+data/*.db

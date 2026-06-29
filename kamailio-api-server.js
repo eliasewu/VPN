@@ -35,7 +35,7 @@ import path from 'node:path';
 const DB_PATH = '/var/lib/kamailio/kamailio.db';
 const DEVICES_PATH = '/var/lib/kamailio/devices.json';
 const PORT = parseInt(process.env.PORT, 10) || 3001;
-const HOST = '127.0.0.1'; // bind to localhost only for security
+const HOST = process.env.HOST || '127.0.0.1'; // bind to localhost for security; set HOST=0.0.0.0 for Docker
 const WG_SERVER_PUBLIC_KEY = 'YOUR_SERVER_PUBLIC_KEY_HERE'; // admin replaces this
 const WG_SERVER_ENDPOINT = '51.161.45.126:51820';
 const WG_SERVER_ALLOWED_IPS = '10.0.0.0/24, 0.0.0.0/0';

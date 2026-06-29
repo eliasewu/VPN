@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "typecheck": "tsc",
+    "syntax-check": "node --check kamailio-api-server.js & P1=$!; node --check auth-server.js & P2=$!; wait $P1 && wait $P2"
   },
   "dependencies": {
     "@stripe/stripe-js": "^9.8.0",

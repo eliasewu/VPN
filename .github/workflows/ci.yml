@@ -1,0 +1,52 @@
+name: CI — Build & Test
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+jobs:
+  # ── TypeCheck + Vite Build ─────────────────────────────────────
+  build:
+    name: TypeCheck & Build (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+
+      - run: npm ci
+
+      - name: TypeCheck (tsc)
+        run: npm run typecheck
+
+      - name: Build production bundle
+        run: npm run build
+
+  # ── Server Syntax Validation ───────────────────────────────────
+  syntax-check:
+    name: Server Syntax Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Validate kamailio-api-server.js
+        run: node --check kamailio-api-server.js
+
+      - name: Validate auth-server.js
+        run: node --check auth-server.js

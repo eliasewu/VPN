@@ -1,0 +1,25 @@
+# ═══════════════════════════════════════════════════════════════════
+#  net2app Kamailio API Server Dockerfile
+#  Build: docker build -f Dockerfile.kamailio-api -t net2app-kamailio-api .
+# ═══════════════════════════════════════════════════════════════════
+FROM node:22-alpine
+
+WORKDIR /app
+
+# Install dependencies
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+
+# Copy server source
+COPY kamailio-api-server.js ./
+
+# Create data directories
+RUN mkdir -p /var/lib/kamailio
+
+EXPOSE 3001
+
+ENV HOST=0.0.0.0
+ENV PORT=3001
+
+# Node 22+ built-in --watch for hot reload on source changes
+CMD ["node", "--watch", "kamailio-api-server.js"]
