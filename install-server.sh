@@ -2,8 +2,8 @@
 # ═══════════════════════════════════════════════════════════════════
 #  Server-Side Installation — IPTSP Asterisk + WireGuard
 #  Deploys full SIP trunking server (Asterisk PBX, WireGuard VPN, Firewall)
-#  Usage: curl -sL https://git.io/... | sudo bash
-#  Or: wget -qO- https://git.io/... | sudo bash
+#  One-line install:
+#    curl -sL https://raw.githubusercontent.com/eliasewu/VPN/master/install-server.sh | sudo bash
 # ═══════════════════════════════════════════════════════════════════
 
 set -e
@@ -12,7 +12,7 @@ GREEN='\033[0;32m'; RED='\033[0;31m'; CYAN='\033[0;36m'; NC='\033[0m'
 ok()  { echo -e "${GREEN}[✓]${NC} $1"; }
 info(){ echo -e "${CYAN}[i]${NC} $1"; }
 
-REPO="https://github.com/triangletrade2022-lgtm/vpn.net2app"
+REPO="https://github.com/eliasewu/VPN"
 
 echo ""
 echo "════════════════════════════════════════"

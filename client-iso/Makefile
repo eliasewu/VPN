@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════
-#  VPN.net Client ISO Builder — Makefile
+#  net2app.com Client ISO Builder — Makefile
 # ═══════════════════════════════════════════════════════════
 
 BUILD_DIR := builds
@@ -9,7 +9,7 @@ VERSION := 1.0.0
 .PHONY: all pc pi router docker clean help
 
 help:
-	@echo "VPN.net Client ISO Builder v$(VERSION)"
+	@echo "net2app.com Client ISO Builder v$(VERSION)"
 	@echo ""
 	@echo "Targets:"
 	@echo "  make all       — Build all 3 images (PC + Pi + Router)"
@@ -51,7 +51,7 @@ docker-run: docker
 	mkdir -p $(BUILD_DIR)
 	docker run --rm --privileged \
 		-v $(PWD)/$(BUILD_DIR):/home/builder/$(BUILD_DIR) \
-		vpnnet-iso-builder \
+		net2app-iso-builder \
 		make all
 
 clean:

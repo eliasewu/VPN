@@ -1,8 +1,12 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
-import { Tenant } from '../types';
-import { Plus, Edit2, Trash2, Search, X, Building2, Wifi, WifiOff } from 'lucide-react';
+import { Tenant, Promotion } from '../types';
+import { Plus, Edit2, Trash2, Search, X, Building2, Wifi, WifiOff, Tag, CheckCircle, Loader } from 'lucide-react';
+
+const PROMOS_API = import.meta.env.DEV ? 'http://127.0.0.1:3002/api/admin/promotions' : '/api/admin/promotions';
+const TENANT_PROMOS_API = (tenantId: string) =>
+  import.meta.env.DEV ? `http://127.0.0.1:3002/api/admin/tenants/${tenantId}/promotions` : `/api/admin/tenants/${tenantId}/promotions`;
 
 export default function TenantsPage() {
   const { isSuperAdmin } = useAuth();
@@ -10,10 +14,48 @@ export default function TenantsPage() {
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<Tenant | null>(null);
   const [search, setSearch] = useState('');
+  const [promotions, setPromotions] = useState<Promotion[]>([]);
+  const [tenantPromotions, setTenantPromotions] = useState<Record<string, any[]>>({});
+  const [assignPromoId, setAssignPromoId] = useState('');
+  const [assignLoading, setAssignLoading] = useState<Record<string, boolean>>({});
 
   const filtered = tenants.filter(t => t.name.toLowerCase().includes(search.toLowerCase()) || t.company.toLowerCase().includes(search.toLowerCase()));
 
   const [form, setForm] = useState({ name: '', company: '', email: '', phone: '', country: 'bangladesh' as Tenant['country'], status: 'active' as Tenant['status'], maxSipNumbers: 100, maxCarriers: 5, maxExtensions: 50, channelLimit: 30, portAllocation: 100, rentalAmount: 1.50, assignedIp: '103.51.128.9', balance: 500, currency: 'USD', vpnAccess: false, vpnIp: '' });
+
+  // ── Fetch available promotions ──
+  useEffect(() => {
+    const loadPromos = async () => {
+      try {
+        const token = localStorage.getItem('vpnnet_session');
+        const session = token ? JSON.parse(token) : null;
+        if (!session?.token) return;
+        const res = await fetch(PROMOS_API, { headers: { Authorization: `Bearer ${session.token}` } });
+        const data = await res.json();
+        if (data.success) setPromotions(data.promotions);
+      } catch {}
+    };
+    loadPromos();
+  }, []);
+
+  // ── Fetch tenant promotions for a specific tenant ──
+  const loadTenantPromos = async (tenantId: string) => {
+    try {
+      const token = localStorage.getItem('vpnnet_session');
+      const session = token ? JSON.parse(token) : null;
+      if (!session?.token) return;
+      const res = await fetch(TENANT_PROMOS_API(tenantId), { headers: { Authorization: `Bearer ${session.token}` } });
+      const data = await res.json();
+      if (data.success) {
+        setTenantPromotions(prev => ({ ...prev, [tenantId]: data.promotions }));
+      }
+    } catch {}
+  };
+
+  // ── Load promotions for all tenants on mount ──
+  useEffect(() => {
+    tenants.forEach(t => loadTenantPromos(t.id));
+  }, [tenants.length]);
 
   const handleSubmit = () => {
     if (editing) updateTenant(editing.id, form);
@@ -22,9 +64,52 @@ export default function TenantsPage() {
   };
 
   const openModal = (t?: Tenant) => {
-    if (t) { setEditing(t); setForm({ name:t.name, company:t.company, email:t.email, phone:t.phone, country:t.country, status:t.status, maxSipNumbers:t.maxSipNumbers, maxCarriers:t.maxCarriers, maxExtensions:t.maxExtensions, channelLimit:t.channelLimit, portAllocation:t.portAllocation, rentalAmount:t.rentalAmount, assignedIp:t.assignedIp||'', balance:t.balance, currency:t.currency, vpnAccess:t.vpnAccess, vpnIp:t.vpnIp||'' }); }
+    if (t) {
+      setEditing(t); setForm({ name:t.name, company:t.company, email:t.email, phone:t.phone, country:t.country, status:t.status, maxSipNumbers:t.maxSipNumbers, maxCarriers:t.maxCarriers, maxExtensions:t.maxExtensions, channelLimit:t.channelLimit, portAllocation:t.portAllocation, rentalAmount:t.rentalAmount, assignedIp:t.assignedIp||'', balance:t.balance, currency:t.currency, vpnAccess:t.vpnAccess, vpnIp:t.vpnIp||'' });
+      loadTenantPromos(t.id);
+    }
     else { setEditing(null); setForm({ name:'', company:'', email:'', phone:'', country:'bangladesh', status:'active', maxSipNumbers:100, maxCarriers:5, maxExtensions:50, channelLimit:30, portAllocation:100, rentalAmount:1.50, assignedIp:'103.51.128.9', balance:500, currency:'USD', vpnAccess:false, vpnIp:'' }); }
+    setAssignPromoId('');
     setShowModal(true);
+  };
+
+  // ── Assign promotion to tenant ──
+  const assignPromotion = async (tenantId: string) => {
+    if (!assignPromoId) return;
+    setAssignLoading(prev => ({ ...prev, [assignPromoId]: true }));
+    try {
+      const token = localStorage.getItem('vpnnet_session');
+      const session = token ? JSON.parse(token) : null;
+      if (!session?.token) return;
+      const res = await fetch(TENANT_PROMOS_API(tenantId), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.token}` },
+        body: JSON.stringify({ promotionId: assignPromoId }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        loadTenantPromos(tenantId);
+        setAssignPromoId('');
+      }
+    } catch {}
+    setAssignLoading(prev => ({ ...prev, [assignPromoId]: false }));
+  };
+
+  // ── Remove promotion from tenant ──
+  const removePromotion = async (tenantId: string, promoId: string) => {
+    if (!confirm('Remove this promotion from this tenant?')) return;
+    try {
+      const token = localStorage.getItem('vpnnet_session');
+      const session = token ? JSON.parse(token) : null;
+      if (!session?.token) return;
+      const url = `${TENANT_PROMOS_API(tenantId)}/${promoId}`;
+      const res = await fetch(url, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${session.token}` },
+      });
+      const data = await res.json();
+      if (data.success) loadTenantPromos(tenantId);
+    } catch {}
   };
 
   const tenantStats = (tid: string) => ({
@@ -45,6 +130,7 @@ export default function TenantsPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {filtered.map(t => {
           const s = tenantStats(t.id);
+          const tPromos = tenantPromotions[t.id] || [];
           return (
             <div key={t.id} className="bg-white/10 backdrop-blur-lg rounded-2xl border border-white/20 p-6 hover:bg-white/15 transition-all">
               <div className="flex justify-between mb-4">
@@ -64,6 +150,29 @@ export default function TenantsPage() {
                 <div className="p-2 bg-white/5 rounded"><p className="text-sm font-bold text-yellow-400">{t.portAllocation}</p><p className="text-blue-200 text-xs">Ports</p></div>
                 <div className="p-2 bg-white/5 rounded"><p className="text-sm font-bold text-pink-400">{t.currency} {t.rentalAmount}</p><p className="text-blue-200 text-xs">Rent/mo</p></div>
               </div>
+
+              {/* ── Assigned Promotions ── */}
+              {tPromos.length > 0 && (
+                <div className="mb-3">
+                  <p className="text-[11px] uppercase tracking-wider text-amber-300 font-semibold mb-2 flex items-center gap-1">
+                    <Tag className="w-3 h-3" /> Promotions
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {tPromos.map((tp: any) => (
+                      <span key={tp.id}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                          tp.service === 'blast'
+                            ? 'bg-cyan-500/10 border-cyan-500/20 text-cyan-300'
+                            : 'bg-amber-500/10 border-amber-500/20 text-amber-300'
+                        }`}>
+                        <span className="opacity-60">{tp.service === 'blast' ? '💬' : '⭐'}</span>
+                        {tp.volume} — ${tp.price}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-1 mb-3 text-sm">
                 <div className="flex justify-between text-blue-200"><span>🌐 Assigned IP</span><span className="text-white font-mono">{t.assignedIp || 'Not set'}</span></div>
                 <div className="flex justify-between text-blue-200"><span>Balance</span><span className="text-green-400 font-bold">{t.currency} {t.balance}</span></div>
@@ -119,6 +228,70 @@ export default function TenantsPage() {
                 <div><label className="text-sm text-indigo-200 mb-1 block">VPN IP</label><input type="text" value={form.vpnIp} onChange={e=>setForm({...form,vpnIp:e.target.value})} className="w-full px-4 py-2.5 bg-white/10 border border-white/20 rounded-xl text-white" /></div>
               </div>
               <label className="flex items-center gap-3 text-indigo-200 text-sm"><input type="checkbox" checked={form.vpnAccess} onChange={e=>setForm({...form,vpnAccess:e.target.checked})} className="rounded" /> VPN Access Enabled</label>
+
+              {/* ──── PROMOTIONS MANAGEMENT ──── */}
+              {editing && (
+                <div className="border-t border-white/10 pt-4">
+                  <h3 className="text-white font-semibold mb-3 text-sm flex items-center gap-2">
+                    <Tag className="w-4 h-4 text-amber-400" />
+                    Volume Tier Promotions
+                    <span className="text-xs text-slate-400 font-normal">(assigned to this tenant)</span>
+                  </h3>
+
+                  {/* Assigned list */}
+                  {(tenantPromotions[editing.id] || []).length > 0 ? (
+                    <div className="space-y-2 mb-3">
+                      {(tenantPromotions[editing.id] || []).map((tp: any) => (
+                        <div key={tp.id}
+                          className="flex items-center justify-between px-3 py-2 bg-white/5 rounded-xl border border-white/10">
+                          <div className="flex items-center gap-2">
+                            <span className={`w-2 h-2 rounded-full ${tp.promo_active ? 'bg-emerald-400' : 'bg-slate-500'}`} />
+                            <span className="text-sm text-white font-medium">{tp.promo_name}</span>
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded-full border ${
+                              tp.service === 'blast'
+                                ? 'bg-cyan-500/10 border-cyan-500/20 text-cyan-300'
+                                : 'bg-amber-500/10 border-amber-500/20 text-amber-300'
+                            }`}>{tp.service === 'blast' ? 'Blast' : 'Pro'}</span>
+                            <span className="text-xs text-slate-400">{tp.volume}</span>
+                            <span className="text-xs text-emerald-400 font-bold font-mono">${tp.price}</span>
+                          </div>
+                          <button onClick={() => removePromotion(editing.id, tp.promotion_id)}
+                            className="p-1 hover:bg-red-500/20 rounded text-red-300 transition-all">
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-400 mb-3">No promotions assigned to this tenant yet.</p>
+                  )}
+
+                  {/* Assign new promo */}
+                  {promotions.length > 0 && (
+                    <div className="flex items-center gap-2">
+                      <select value={assignPromoId} onChange={e => setAssignPromoId(e.target.value)}
+                        className="flex-1 px-3 py-2 bg-white/10 border border-white/20 rounded-xl text-white text-sm">
+                        <option value="" className="bg-slate-900">Select a promotion...</option>
+                        {promotions.filter(p => p.active && !(tenantPromotions[editing.id] || []).some((tp: any) => tp.promotion_id === p.id)).map(p => (
+                          <option key={p.id} value={p.id} className="bg-slate-900">
+                            {p.name} ({p.service === 'blast' ? '💬' : '⭐'} {p.volume} — ${p.price}/mo)
+                          </option>
+                        ))}
+                      </select>
+                      <button onClick={() => assignPromotion(editing.id)}
+                        disabled={!assignPromoId || assignLoading[assignPromoId]}
+                        className="px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium rounded-xl transition-all flex items-center gap-1">
+                        {assignLoading[assignPromoId] ? <Loader className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle className="w-3.5 h-3.5" />}
+                        Assign
+                      </button>
+                    </div>
+                  )}
+                  {promotions.length === 0 && (
+                    <p className="text-xs text-slate-500">No promotions available. Create some in the Promotions tab first.</p>
+                  )}
+                </div>
+              )}
+
               <div className="flex gap-3 pt-4"><button onClick={()=>{setShowModal(false);setEditing(null);}} className="flex-1 px-6 py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl">Cancel</button><button onClick={handleSubmit} className="flex-1 px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-medium rounded-xl">{editing?'Update':'Create'}</button></div>
             </div>
           </div>

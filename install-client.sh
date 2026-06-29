@@ -2,7 +2,8 @@
 # ═══════════════════════════════════════════════════════════════════
 #  Client-Side Installation — IPTSP Web Dashboard
 #  Installs & serves the IPTSP Manager web GUI on any Linux server
-#  Usage: curl -sL https://git.io/... | sudo bash
+#  One-line install:
+#    curl -sL https://raw.githubusercontent.com/eliasewu/VPN/master/install-client.sh | sudo bash
 # ═══════════════════════════════════════════════════════════════════
 
 set -e
@@ -11,7 +12,7 @@ GREEN='\033[0;32m'; RED='\033[0;31m'; YELLOW='\033[1;33m'; CYAN='\033[0;36m'; NC
 ok()   { echo -e "${GREEN}[✓]${NC} $1"; }
 warn() { echo -e "${YELLOW}[!]${NC} $1"; }
 
-REPO="https://github.com/triangletrade2022-lgtm/vpn.net2app"
+REPO="https://github.com/eliasewu/VPN"
 INSTALL_DIR="/var/www/iptsp"
 
 echo ""

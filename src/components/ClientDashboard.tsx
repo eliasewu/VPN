@@ -1,10 +1,26 @@
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import {
   Download, CreditCard, Activity, Radio,
-  Shield, Globe, Clock, CheckCircle
+  Shield, Globe, Clock, CheckCircle, QrCode, ExternalLink
 } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
+
+interface TxEntry {
+  id: string;
+  date: string;
+  desc: string;
+  amount: number;
+  status: 'pending' | 'completed';
+  orderNumber?: string;
+  method?: string;
+  walletAddress?: string;
+  network?: string;
+}
+
+const USDT_WALLET = 'TRn9FNxxYUCwLv7WYvnsxwyicbxx6tTH4R';
+const USDT_NETWORK = 'TRC20';
 
 export default function ClientDashboard() {
   const { user } = useAuth();
@@ -16,6 +32,35 @@ export default function ClientDashboard() {
     { icon: <CreditCard className="w-5 h-5" />, title: 'Top Up Wallet', desc: 'Add credit via PayPal, card, or bank transfer', color: 'from-emerald-500 to-teal-600', path: '/portal/billing' },
     { icon: <Shield className="w-5 h-5" />, title: 'Deploy Tunnel', desc: 'Create a new encrypted tunnel in one click', color: 'from-purple-500 to-pink-600', path: '/portal/settings' },
   ];
+
+  const hasLockedBonus = (user?.lockedBonus || 0) > 0;
+  const bonusNeeded = hasLockedBonus ? Math.max(0, 20 - (user?.totalDeposits || 0)) : 0;
+
+  // ── Recent Orders from Transaction History ──
+  const [orders, setOrders] = useState<TxEntry[]>([]);
+  useEffect(() => {
+    try {
+      const data = localStorage.getItem('net2app_transactions');
+      if (data) {
+        const all = JSON.parse(data) as TxEntry[];
+        // Only USDT orders with order numbers, most recent first
+        setOrders(all.filter(tx => tx.method === 'usdt' && tx.orderNumber).slice(0, 5));
+      }
+    } catch {}
+  }, []);
+
+  const openOrderConfirmation = (tx: TxEntry) => {
+    localStorage.setItem('net2app_current_order', JSON.stringify({
+      orderNumber: tx.orderNumber,
+      amount: tx.amount,
+      walletAddress: tx.walletAddress || USDT_WALLET,
+      network: tx.network || USDT_NETWORK,
+      date: tx.date,
+      status: tx.status,
+      userEmail: user?.email,
+    }));
+    window.open('/portal/order-confirmation', '_blank');
+  };
 
   const serverInfo = [
     { label: 'Server IP', value: '51.161.45.126', icon: Globe },
@@ -29,7 +74,7 @@ export default function ClientDashboard() {
       {/* Welcome */}
       <div>
         <h1 className="text-2xl font-bold text-white">Welcome back{user?.email ? `, ${user.email.split('@')[0]}` : ''}</h1>
-        <p className="text-slate-400 mt-1">Manage your VPN.net services from your dashboard.</p>
+        <p className="text-slate-400 mt-1">Manage your net2app.com services from your dashboard.</p>
       </div>
 
       {/* Balance Card */}
@@ -40,6 +85,16 @@ export default function ClientDashboard() {
             <div className="text-4xl font-bold bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent">
               ${user?.balance?.toFixed(2) || '0.00'}
             </div>
+            {hasLockedBonus && (
+              <div className="mt-2 p-2 bg-amber-500/10 border border-amber-500/20 rounded-lg">
+                <p className="text-xs text-amber-300 flex items-center gap-1">
+                  🔒 <span className="font-semibold">${(user?.lockedBonus || 0).toFixed(2)} bonus</span>
+                  {bonusNeeded > 0
+                    ? ` — Unlock with $${bonusNeeded} recharge`
+                    : ' — Unlocked! Recharge to activate'}
+                </p>
+              </div>
+            )}
             <p className="text-xs text-slate-500 mt-1">USD — Pay As You Go</p>
           </div>
           <button onClick={() => navigate('/portal/billing')}
@@ -87,6 +142,44 @@ export default function ClientDashboard() {
           </div>
         </div>
       </div>
+
+      {/* Recent Orders */}
+      {orders.length > 0 && (
+        <div>
+          <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+            <QrCode className="w-5 h-5 text-orange-400" />
+            Recent Orders
+          </h2>
+          <div className="bg-white/5 border border-white/5 rounded-2xl overflow-hidden">
+            <div className="divide-y divide-white/5">
+              {orders.map(tx => (
+                <div key={tx.id} className="flex items-center justify-between px-5 py-3 hover:bg-white/[0.03] transition-all">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-lg bg-orange-500/10 flex items-center justify-center flex-shrink-0">
+                      <Radio className="w-4 h-4 text-orange-400" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-white truncate">
+                        ${tx.amount.toFixed(2)} USDT {tx.status === 'pending' ? '— Pending' : ''}
+                      </p>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="text-[10px] text-slate-500">{tx.date}</span>
+                        <span className="text-[10px] font-mono text-orange-400/80">
+                          #{tx.orderNumber}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <button onClick={() => openOrderConfirmation(tx)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-orange-600/10 hover:bg-orange-600/20 border border-orange-500/20 rounded-lg text-xs text-orange-300 transition-all flex-shrink-0 ml-3">
+                    <ExternalLink className="w-3 h-3" /> View
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Usage Stats */}
       <div>

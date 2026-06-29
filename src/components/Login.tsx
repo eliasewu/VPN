@@ -1,69 +1,69 @@
-declare global { interface Window { google?: any } }
-
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { Radio, Mail, Lock, ArrowRight, AlertCircle, Loader, Shield } from 'lucide-react';
 
-const GOOGLE_CLIENT_ID = ''; // Set your Google OAuth Client ID here
-
 export default function Login() {
-  const { login, googleLogin } = useAuth();
+  const { login } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [googleLoading, setGoogleLoading] = useState(false);
-  const googleBtnRef = useRef<HTMLDivElement>(null);
 
-  // Load Google Identity Services
-  useEffect(() => {
-    if (!GOOGLE_CLIENT_ID) return;
-    const script = document.createElement('script');
-    script.src = 'https://accounts.google.com/gsi/client';
-    script.async = true;
-    script.defer = true;
-    script.onload = () => {
-      if (window.google && googleBtnRef.current) {
-        window.google.accounts.id.initialize({
-          client_id: GOOGLE_CLIENT_ID,
-          callback: handleGoogleResponse,
-        });
-        window.google.accounts.id.renderButton(googleBtnRef.current, {
-          theme: 'outline',
-          size: 'large',
-          width: 350,
-          text: 'signin_with',
-          shape: 'rectangular',
-        });
-      }
-    };
-    document.head.appendChild(script);
-    return () => { document.head.removeChild(script); };
-  }, []);
+  const [resendStatus, setResendStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
 
-  const handleGoogleResponse = async (response: any) => {
-    setGoogleLoading(true);
+  const handleResendVerification = async () => {
+    if (!email) { setError('Enter your email address first'); return; }
+    setResendStatus('sending');
     try {
-      const role = await googleLogin(response.credential);
-      if (role === 'client') navigate('/portal');
-      else setError('Google sign-in failed');
+      const AUTH_API = import.meta.env.DEV ? 'http://127.0.0.1:3002/api/auth' : '/api/auth';
+      await fetch(`${AUTH_API}/resend-verification`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      setResendStatus('sent');
+      setError('');
     } catch {
-      setError('Google sign-in failed');
+      setError('Failed to resend verification email');
     }
-    setGoogleLoading(false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setResendStatus('idle');
     setLoading(true);
     try {
-      const role = await login(email, password);
-      if (role === 'admin') navigate('/admin');
-      else if (role === 'client') navigate('/portal');
-      else setError('Invalid email or password');
+      const result = await login(email, password);
+      if (result === 'admin') navigate('/admin');
+      else if (result === 'client') {
+        // Check if user has any orders — if not, redirect to create server
+        try {
+          const token = localStorage.getItem('vpnnet_session');
+          const session = token ? JSON.parse(token) : null;
+          if (session?.token) {
+            const ORDERS_API = import.meta.env.DEV ? 'http://127.0.0.1:3002/api/orders' : '/api/orders';
+            const res = await fetch(ORDERS_API, { headers: { Authorization: `Bearer ${session.token}` } });
+            const data = await res.json();
+            if (data.orders && data.orders.length === 0) {
+              navigate('/portal/create-server');
+            } else {
+              navigate('/portal');
+            }
+          } else {
+            navigate('/portal');
+          }
+        } catch {
+          navigate('/portal');
+        }
+      }
+      else if (typeof result === 'object' && result.error) {
+        setError(result.error);
+      } else {
+        setError('Invalid email or password');
+      }
     } catch {
       setError('Login failed. Please try again.');
     }
@@ -78,7 +78,7 @@ export default function Login() {
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center">
               <Radio className="w-5 h-5 text-white" />
             </div>
-            <span className="text-2xl font-bold bg-gradient-to-r from-cyan-400 to-blue-400 bg-clip-text text-transparent">VPN.net</span>
+            <span className="text-2xl font-bold bg-gradient-to-r from-cyan-400 to-blue-400 bg-clip-text text-transparent">net2app.com</span>
           </Link>
           <h1 className="text-2xl font-bold text-white mt-6 mb-2">Welcome Back</h1>
           <p className="text-slate-400 text-sm">Sign in to manage your services</p>
@@ -104,6 +104,13 @@ export default function Login() {
             </div>
           </div>
 
+          <div className="flex items-center justify-between">
+            <div />
+            <Link to="/forgot-password" className="text-sm text-cyan-400 hover:text-cyan-300 transition-colors">
+              Forgot password?
+            </Link>
+          </div>
+
           {error && (
             <div className="flex items-center gap-2 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-red-400 text-sm">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />
@@ -119,27 +126,6 @@ export default function Login() {
               <><ArrowRight className="w-5 h-5" /> Sign In</>
             )}
           </button>
-
-          {/* Google Sign-In */}
-          <div className="relative my-6">
-            <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-white/5" /></div>
-            <div className="relative flex justify-center"><span className="px-4 text-xs text-slate-600 bg-slate-950">or continue with</span></div>
-          </div>
-
-          {GOOGLE_CLIENT_ID ? (
-            <div ref={googleBtnRef} className="flex justify-center"></div>
-          ) : (
-            <button type="button" onClick={() => window.open('https://console.cloud.google.com/apis/credentials', '_blank')}
-              className="w-full flex items-center justify-center gap-3 px-6 py-3 bg-white hover:bg-white/90 rounded-xl text-slate-900 font-medium transition-all">
-              <svg viewBox="0 0 48 48" className="w-5 h-5"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/><path fill="#FF3D00" d="m6.306 14.691 6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/></svg>
-              Sign in with Google
-            </button>
-          )}
-          {googleLoading && (
-            <div className="flex items-center justify-center gap-2 text-sm text-slate-400">
-              <Loader className="w-4 h-4 animate-spin" /> Authenticating with Google...
-            </div>
-          )}
 
           <div className="relative my-6">
             <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-white/5" /></div>
@@ -159,6 +145,14 @@ export default function Login() {
             </button>
           </div>
 
+          {error.toLowerCase().includes('not verified') && (
+            <div className="flex flex-col items-center gap-2 pt-2">
+              <button type="button" onClick={handleResendVerification} disabled={resendStatus === 'sending' || resendStatus === 'sent'}
+                className="text-sm text-cyan-400 hover:text-cyan-300 transition-colors font-medium disabled:opacity-50">
+                {resendStatus === 'sending' ? 'Sending...' : resendStatus === 'sent' ? '✓ Verification email sent!' : 'Resend verification email →'}
+              </button>
+            </div>
+          )}
           <p className="text-center text-sm text-slate-500 pt-2">
             Don't have an account?{' '}
             <Link to="/register" className="text-cyan-400 hover:text-cyan-300 transition-colors font-medium">Create Account</Link>

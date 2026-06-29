@@ -1,7 +1,7 @@
 # ═══════════════════════════════════════════════════════════
-#  VPN.net WireGuard Client Config
+#  net2app.com WireGuard Client Config
 #  This is a TEMPLATE — will be replaced by the registration
-#  agent after calling home to the VPN.net API server.
+#  agent after calling home to the net2app.com API server.
 # ═══════════════════════════════════════════════════════════
 
 [Interface]

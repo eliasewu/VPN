@@ -1,6 +1,6 @@
 #!/bin/bash
 # ═══════════════════════════════════════════════════════════
-#  VPN.net Router Firmware Builder (OpenWRT)
+#  net2app.com Router Firmware Builder (OpenWRT)
 #  Uses OpenWRT Image Builder for 300+ router models
 # ═══════════════════════════════════════════════════════════
 set -euo pipefail
@@ -41,7 +41,7 @@ download_ib() {
   local ib_dir="$BUILD_DIR/ib-${target//\//-}"
 
   if [ -d "$ib_dir" ]; then
-    log "Using cached Image Builder: $ib_dir"
+    log "Using cached Image Builder: $ib_dir" >&2
     echo "$ib_dir"
     return
   fi
@@ -49,19 +49,19 @@ download_ib() {
   local version="23.05.5"
   local url="https://downloads.openwrt.org/releases/${version}/targets/${target}/openwrt-imagebuilder-${version}-${target//\//-}.Linux-x86_64.tar.xz"
   
-  log "Downloading Image Builder for $target ..."
+  log "Downloading Image Builder for $target ..." >&2
   mkdir -p "$ib_dir"
   curl -sL "$url" | tar -xJ --strip-components=1 -C "$ib_dir" 2>/dev/null || {
-    log "⚠️  Download failed for $target, trying alternate URL ..."
+    log "⚠️  Download failed for $target, trying alternate URL ..." >&2
     # Try snapshot
     local snap_url="https://downloads.openwrt.org/snapshots/targets/${target}/openwrt-imagebuilder-${target//\//-}.Linux-x86_64.tar.xz"
     curl -sL "$snap_url" | tar -xJ --strip-components=1 -C "$ib_dir" 2>/dev/null || {
-      log "❌ Could not download Image Builder for $target"
+      log "❌ Could not download Image Builder for $target" >&2
       return 1
     }
   }
 
-  log "✅ Image Builder ready: $ib_dir"
+  log "✅ Image Builder ready: $ib_dir" >&2
   echo "$ib_dir"
 }
 
@@ -107,9 +107,10 @@ INIT
   chmod +x "$files_dir/etc/init.d/vpnnet-agent"
 
   # Build
+  # Note: Omitting PROFILE so the Image Builder builds all available profiles
+  # for this target, giving users maximum router model options.
   cd "$ib_dir"
   make image \
-    PROFILE="generic" \
     PACKAGES="$PACKAGES $OUR_PACKAGES" \
     FILES="$files_dir" \
     BIN_DIR="$output_dir" \
@@ -124,7 +125,7 @@ INIT
 #  MAIN
 # ═══════════════════════════════════════════════════════════
 echo "═══════════════════════════════════════════════════"
-echo "  VPN.net Router Firmware Builder v1.0.0"
+echo "  net2app.com Router Firmware Builder v1.0.0"
 echo "  Builds OpenWRT firmware for 300+ router models"
 echo "═══════════════════════════════════════════════════"
 
@@ -132,7 +133,7 @@ check_deps
 mkdir -p "$BUILD_DIR" "$OUTPUT_DIR"
 
 for target in "${TARGETS[@]}"; do
-  build_target "$target"
+  build_target "$target" || log "⚠️  Build failed for $target — continuing with next target"
 done
 
 echo ""

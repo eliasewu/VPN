@@ -1,62 +1,13 @@
-declare global { interface Window { google?: any } }
-
-import { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { Radio, Mail, Lock, Building2, User, Phone, Globe, ArrowRight, Check, AlertCircle, Loader } from 'lucide-react';
-
-const GOOGLE_CLIENT_ID = ''; // Set your Google OAuth Client ID here
+import { Radio, Mail, Lock, Building2, User, Phone, Globe, ArrowRight, AlertCircle, Loader, MailCheck } from 'lucide-react';
 
 export default function Register() {
-  const { register, googleLogin } = useAuth();
-  const navigate = useNavigate();
+  const { register } = useAuth();
   const [form, setForm] = useState({ email: '', password: '', confirmPassword: '', company: '', name: '', phone: '', country: '' });
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [error, setError] = useState('');
-  const [googleLoading, setGoogleLoading] = useState(false);
-  const googleBtnRef = useRef<HTMLDivElement>(null);
-
-  // Load Google Identity Services
-  useEffect(() => {
-    if (!GOOGLE_CLIENT_ID) return;
-    const script = document.createElement('script');
-    script.src = 'https://accounts.google.com/gsi/client';
-    script.async = true;
-    script.defer = true;
-    script.onload = () => {
-      if (window.google && googleBtnRef.current) {
-        window.google.accounts.id.initialize({
-          client_id: GOOGLE_CLIENT_ID,
-          callback: handleGoogleResponse,
-        });
-        window.google.accounts.id.renderButton(googleBtnRef.current, {
-          theme: 'outline',
-          size: 'large',
-          width: 350,
-          text: 'signup_with',
-          shape: 'rectangular',
-        });
-      }
-    };
-    document.head.appendChild(script);
-    return () => { document.head.removeChild(script); };
-  }, []);
-
-  const handleGoogleResponse = async (response: any) => {
-    setGoogleLoading(true);
-    try {
-      const role = await googleLogin(response.credential);
-      if (role === 'client') {
-        setStatus('success');
-        setTimeout(() => navigate('/portal'), 1500);
-      } else {
-        setError('Google sign-up failed');
-      }
-    } catch {
-      setError('Google sign-up failed');
-    }
-    setGoogleLoading(false);
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,7 +29,6 @@ export default function Register() {
 
     if (result.success) {
       setStatus('success');
-      setTimeout(() => navigate('/login'), 2000);
     } else {
       setStatus('error');
       setError(result.error || 'Registration failed');
@@ -89,13 +39,22 @@ export default function Register() {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center px-4">
         <div className="max-w-md w-full text-center">
-          <div className="w-20 h-20 rounded-full bg-emerald-500/20 flex items-center justify-center mx-auto mb-6">
-            <Check className="w-10 h-10 text-emerald-400" />
+          <div className="w-20 h-20 rounded-full bg-cyan-500/20 flex items-center justify-center mx-auto mb-6">
+            <MailCheck className="w-10 h-10 text-cyan-400" />
           </div>
-          <h1 className="text-3xl font-bold text-white mb-3">Account Created!</h1>
-          <p className="text-slate-400 mb-2">Welcome to VPN.net — you've received <span className="text-emerald-400 font-semibold">$10 free credit</span>.</p>
-          <p className="text-slate-500 text-sm mb-6">Redirecting you to login...</p>
-          <div className="w-8 h-8 border-2 border-cyan-500/30 border-t-cyan-500 rounded-full animate-spin mx-auto" />
+          <h1 className="text-3xl font-bold text-white mb-3">Check Your Email</h1>
+          <p className="text-slate-400 mb-2">We sent a verification link to</p>
+          <p className="text-cyan-400 font-semibold text-lg mb-6">{form.email}</p>
+          <p className="text-slate-500 text-sm mb-8">Click the link in your email to verify your account and activate it.</p>
+          <div className="space-y-3">
+            <Link to="/login" className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 rounded-xl font-semibold transition-all shadow-lg shadow-cyan-500/25">
+              Go to Login
+              <ArrowRight className="w-5 h-5" />
+            </Link>
+            <Link to="/" className="w-full flex items-center justify-center px-6 py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-slate-400 hover:text-white font-medium transition-all">
+              Back to Home
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -110,10 +69,10 @@ export default function Register() {
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center">
               <Radio className="w-5 h-5 text-white" />
             </div>
-            <span className="text-2xl font-bold bg-gradient-to-r from-cyan-400 to-blue-400 bg-clip-text text-transparent">VPN.net</span>
+            <span className="text-2xl font-bold bg-gradient-to-r from-cyan-400 to-blue-400 bg-clip-text text-transparent">net2app.com</span>
           </Link>
           <h1 className="text-2xl font-bold text-white mt-6 mb-2">Create Your Account</h1>
-          <p className="text-slate-400 text-sm">Get $10 free credit to try the platform</p>
+          <p className="text-slate-400 text-sm">Get $10 free credit · Verify your email to activate</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -213,27 +172,6 @@ export default function Register() {
               <><ArrowRight className="w-5 h-5" /> Create Free Account — Get $10 Credit</>
             )}
           </button>
-
-          {/* Google Sign-Up */}
-          <div className="relative my-6">
-            <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-white/5" /></div>
-            <div className="relative flex justify-center"><span className="px-4 text-xs text-slate-600 bg-slate-950">or sign up with</span></div>
-          </div>
-
-          {GOOGLE_CLIENT_ID ? (
-            <div ref={googleBtnRef} className="flex justify-center"></div>
-          ) : (
-            <button type="button" onClick={() => window.open('https://console.cloud.google.com/apis/credentials', '_blank')}
-              className="w-full flex items-center justify-center gap-3 px-6 py-3 bg-white hover:bg-white/90 rounded-xl text-slate-900 font-medium transition-all">
-              <svg viewBox="0 0 48 48" className="w-5 h-5"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/><path fill="#FF3D00" d="m6.306 14.691 6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/></svg>
-              Sign up with Google
-            </button>
-          )}
-          {googleLoading && (
-            <div className="flex items-center justify-center gap-2 text-sm text-slate-400">
-              <Loader className="w-4 h-4 animate-spin" /> Authenticating with Google...
-            </div>
-          )}
 
           <p className="text-center text-sm text-slate-500">
             Already have an account?{' '}

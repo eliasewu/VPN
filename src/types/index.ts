@@ -7,9 +7,13 @@ export interface User {
   role: 'super_admin' | 'tenant_admin' | 'client';
   tenantId?: string;
   balance?: number;
+  lockedBonus?: number;     // $10 welcome bonus — locked until first $20 recharge
+  totalDeposits?: number;   // lifetime deposits — unlocks bonus when >= 20
   googleId?: string;
   avatar?: string;
   createdAt: string;
+  kycTradeLicense?: KycStatus;
+  kycIdDocument?: KycStatus;
 }
 
 export interface ClientRegistration {
@@ -94,6 +98,22 @@ export interface CarrierRate {
   connectionFee: number;
   effective: string;           // "2024-01-01"
   expires?: string;
+}
+
+export interface Promotion {
+  id: string;
+  name: string;
+  service: 'blast' | 'pro';
+  volume: string;
+  label: string;
+  price: number;
+  max_uses: number;
+  current_uses: number;
+  active: number;
+  starts_at: string | null;
+  expires_at: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface CallRecord {
@@ -264,6 +284,33 @@ export interface SmsCampaign {
   cost: number;
   createdBy: string;
   createdAt: string; updatedAt: string;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  KYC Types
+// ═══════════════════════════════════════════════════════════
+
+export type KycStatus = 'not_submitted' | 'pending' | 'approved' | 'rejected';
+
+export type KycDocType = 'trade_license' | 'id_document' | 'proof_of_address';
+
+export const KYC_DOC_TYPES: { key: KycDocType; label: string; desc: string; requiredFor: string }[] = [
+  { key: 'trade_license', label: 'Trade License', desc: 'Valid trade license certificate', requiredFor: 'SMS Platform Access' },
+  { key: 'id_document', label: 'ID Document', desc: 'Passport, National ID, or Emirates ID', requiredFor: 'Card / PayPal Payments' },
+  { key: 'proof_of_address', label: 'Proof of Address', desc: 'Utility bill or bank statement (last 3 months)', requiredFor: 'Account Verification' },
+];
+
+export interface KycDocument {
+  id: string;
+  userId: string;
+  docType: KycDocType;
+  fileName: string;
+  fileData: string; // base64
+  status: KycStatus;
+  notes?: string;
+  submittedAt: string;
+  reviewedAt?: string;
+  reviewedBy?: string;
 }
 
 export interface DashboardStats {

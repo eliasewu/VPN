@@ -1,6 +1,6 @@
 [Unit]
-Description=VPN.net Client Agent
-Documentation=https://vpn.net/docs/agent
+Description=net2app.com Client Agent
+Documentation=https://net2app.com/docs/agent
 After=network-online.target
 Wants=network-online.target
 

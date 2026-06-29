@@ -2,24 +2,60 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
   Globe, Shield, Zap, Cpu, Download, CreditCard,
-  ChevronRight, Server, Radio, MessageSquare,
+  ChevronRight, Server, Radio, MessageSquare, 
   BarChart3, ArrowRight, Check, Menu, X
 } from 'lucide-react';
 
 export default function LandingPage() {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
-  // Pricing: monthly rent per port
+  // Pricing: monthly rent per port or volume-based
   const SERVICE_TYPES = [
-    { id: 'vpn', label: 'VPN Port', price: 1.50, desc: 'Encrypted tunnel per port' },
-    { id: 'iptsp', label: 'IPTSP Port', price: 2.00, desc: 'VoIP termination per port' },
-    { id: 'sip', label: 'SIP Trunk', price: 1.75, desc: 'SIP trunking per port' },
+    { id: 'vpn', label: 'VPN Port', price: 1.50, desc: 'Encrypted tunnel per port', type: 'port' as const },
+    { id: 'iptsp', label: 'IPTSP Port', price: 2.00, desc: 'VoIP termination per port', type: 'port' as const },
+    { id: 'sip', label: 'SIP Trunk', price: 2.00, desc: 'SIP trunking per port', type: 'port' as const },
+    { id: 'blast', label: 'Net2app Blast', price: 150, desc: 'Bulk SMS blast server', type: 'volume' as const },
+    { id: 'pro', label: 'Netapp Pro', price: 199, desc: 'Premium SMS pro server', type: 'volume' as const },
   ] as const;
+
+  const BLAST_TIERS = [
+    { label: '5M', volume: '5M', price: 150 },
+    { label: '15M', volume: '15M', price: 299 },
+    { label: 'Unlimited', volume: 'Unlimited', price: 400 },
+  ];
+  const PRO_TIERS = [
+    { label: '5M', volume: '5M', price: 199 },
+    { label: '15M', volume: '15M', price: 350 },
+    { label: 'Unlimited', volume: 'Unlimited', price: 450 },
+  ];
+
   const [serviceType, setServiceType] = useState<string>('vpn');
   const [ports, setPorts] = useState(32);
+  const [blastTier, setBlastTier] = useState(0);
+  const [proTier, setProTier] = useState(0);
+
   const selected = SERVICE_TYPES.find(s => s.id === serviceType)!;
-  const monthlyCost = (ports * selected.price).toFixed(2);
-  const yearlyCost = (ports * selected.price * 12).toFixed(2);
+
+  // Calculate cost based on service type
+  let monthlyCost = '0.00';
+  let yearlyCost = '0.00';
+  let displayLabel = '';
+
+  if (selected.type === 'port') {
+    monthlyCost = (ports * selected.price).toFixed(2);
+    yearlyCost = (ports * selected.price * 12).toFixed(2);
+    displayLabel = `${ports} ${selected.label}s`;
+  } else if (selected.id === 'blast') {
+    const tier = BLAST_TIERS[blastTier];
+    monthlyCost = tier.price.toFixed(2);
+    yearlyCost = (tier.price * 12).toFixed(2);
+    displayLabel = `${tier.volume} volume`;
+  } else if (selected.id === 'pro') {
+    const tier = PRO_TIERS[proTier];
+    monthlyCost = tier.price.toFixed(2);
+    yearlyCost = (tier.price * 12).toFixed(2);
+    displayLabel = `${tier.volume} volume`;
+  }
 
   const features = [
     { icon: <Shield className="w-6 h-6" />, title: 'Multi-Tunnel Mechanism', desc: 'Deploy multiple encrypted tunnels with one click to bypass IP or network blockages. Anti-blocking technology built-in.' },
@@ -30,11 +66,11 @@ export default function LandingPage() {
   ];
 
   const steps = [
-    { num: '01', title: 'Create Account', desc: 'Sign up with Google or email and get a $10 welcome bonus instantly.' },
+    { num: '01', title: 'Create Account', desc: 'Sign up with any email and get a $10 welcome bonus instantly. Verify your email to activate.' },
     { num: '02', title: 'Top Up Wallet', desc: 'Add credit via PayPal, USDT (TRC20), card, or bank transfer. Funds update in minutes.' },
     { num: '03', title: 'Build Your ISO', desc: 'Build a bootable USB ISO for PC, Raspberry Pi, or Router from our open-source scripts.' },
     { num: '04', title: 'Download & Flash', desc: 'Flash the ISO to USB with Rufus or dd. Boot and your tunnel connects automatically.' },
-    { num: '05', title: 'Go Live', desc: 'No configuration needed. The VPN.net agent registers your device and starts the tunnel.' },
+    { num: '05', title: 'Go Live', desc: 'No configuration needed. The net2app.com agent registers your device and starts the tunnel.' },
   ];
 
   return (
@@ -47,7 +83,7 @@ export default function LandingPage() {
               <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center">
                 <Radio className="w-5 h-5 text-white" />
               </div>
-              <span className="text-xl font-bold bg-gradient-to-r from-cyan-400 to-blue-400 bg-clip-text text-transparent">VPN.net</span>
+              <span className="text-xl font-bold bg-gradient-to-r from-cyan-400 to-blue-400 bg-clip-text text-transparent">net2app.com</span>
             </div>
             <div className="hidden md:flex items-center gap-8">
               <a href="#features" className="text-sm text-slate-300 hover:text-white transition-colors">Features</a>
@@ -80,10 +116,9 @@ export default function LandingPage() {
         <div className="absolute inset-0 bg-gradient-to-b from-cyan-500/5 via-transparent to-transparent" />
         <div className="absolute top-20 left-1/4 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl" />
         <div className="absolute top-40 right-1/4 w-64 h-64 bg-blue-500/10 rounded-full blur-3xl" />
-        <div className="max-w-7xl mx-auto text-center relative">
-          <div className="inline-flex items-center gap-2 px-4 py-2 bg-cyan-500/10 border border-cyan-500/20 rounded-full text-cyan-300 text-sm mb-8">
+        <div className="max-w-7xl mx-auto text-center relative">            <div className="inline-flex items-center gap-2 px-4 py-2 bg-cyan-500/10 border border-cyan-500/20 rounded-full text-cyan-300 text-sm mb-8">
             <Zap className="w-4 h-4" />
-            Sign up with Google — Get $10 Free Credit
+            Sign up free — Get $10 Credit instantly
           </div>
           <h1 className="text-5xl md:text-7xl font-bold leading-tight mb-6">
             VoIP Bandwidth{' '}
@@ -173,7 +208,7 @@ export default function LandingPage() {
           </div>
 
           {/* ── Service Type Cards ── */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-10">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-10">
             {SERVICE_TYPES.map(s => {
               const selected_s = serviceType === s.id;
               return (
@@ -189,8 +224,12 @@ export default function LandingPage() {
                     </div>
                   )}
                   <p className="text-sm text-slate-400 mb-1">{s.label}</p>
-                  <p className="text-3xl font-bold text-white">${s.price.toFixed(2)}</p>
-                  <p className="text-xs text-slate-500 mt-1">/ port / month</p>
+                  <p className="text-3xl font-bold text-white">
+                    {s.type === 'port' ? `$${s.price.toFixed(2)}` : `From $${s.price}/mo`}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    {s.type === 'port' ? '/ port / month' : '/ month'}
+                  </p>
                   <p className="text-xs text-slate-500 mt-2">{s.desc}</p>
                 </button>
               );
@@ -208,14 +247,54 @@ export default function LandingPage() {
                 </div>
                 <div className="space-y-6">
                   <div>
-                    <label className="text-sm text-slate-400 mb-2 block">{selected.label}s</label>
-                    <input type="range" min="1" max="256" step="1" value={ports}
-                      onChange={e => setPorts(Number(e.target.value))}
-                      className="w-full h-2 bg-slate-700 rounded-full appearance-none cursor-pointer accent-cyan-500" />
-                    <div className="flex justify-between text-xs text-slate-500 mt-1">
-                      <span>1</span><span>64</span><span>128</span><span>256</span>
-                    </div>
-                    <p className="text-2xl font-bold text-cyan-400 mt-2">{ports} {selected.label}s</p>
+                    {selected.type === 'port' ? (
+                      <>
+                        <label className="text-sm text-slate-400 mb-2 block">{selected.label}s</label>
+                        <input type="range" min="1" max="256" step="1" value={ports}
+                          onChange={e => setPorts(Number(e.target.value))}
+                          className="w-full h-2 bg-slate-700 rounded-full appearance-none cursor-pointer accent-cyan-500" />
+                        <div className="flex justify-between text-xs text-slate-500 mt-1">
+                          <span>1</span><span>64</span><span>128</span><span>256</span>
+                        </div>
+                        <p className="text-2xl font-bold text-cyan-400 mt-2">{ports} {selected.label}s</p>
+                      </>
+                    ) : selected.id === 'blast' ? (
+                      <>
+                        <label className="text-sm text-slate-400 mb-2 block">SMS Volume / Month</label>
+                        <div className="grid grid-cols-3 gap-3">
+                          {BLAST_TIERS.map((tier, idx) => (
+                            <button key={tier.label} onClick={() => setBlastTier(idx)}
+                              className={`p-4 rounded-xl text-center transition-all border-2 ${
+                                blastTier === idx
+                                  ? 'bg-cyan-600/20 border-cyan-500/50 shadow-lg shadow-cyan-500/10'
+                                  : 'bg-white/5 border-white/5 hover:border-white/20'
+                              }`}>
+                              <p className="text-lg font-bold text-white">{tier.label}</p>
+                              <p className="text-xs text-cyan-400 mt-1">${tier.price}/mo</p>
+                            </button>
+                          ))}
+                        </div>
+                        <p className="text-2xl font-bold text-cyan-400 mt-3">{displayLabel}</p>
+                      </>
+                    ) : (
+                      <>
+                        <label className="text-sm text-slate-400 mb-2 block">SMS Volume / Month</label>
+                        <div className="grid grid-cols-3 gap-3">
+                          {PRO_TIERS.map((tier, idx) => (
+                            <button key={tier.label} onClick={() => setProTier(idx)}
+                              className={`p-4 rounded-xl text-center transition-all border-2 ${
+                                proTier === idx
+                                  ? 'bg-amber-600/20 border-amber-500/50 shadow-lg shadow-amber-500/10'
+                                  : 'bg-white/5 border-white/5 hover:border-white/20'
+                              }`}>
+                              <p className="text-lg font-bold text-white">{tier.label}</p>
+                              <p className="text-xs text-amber-400 mt-1">${tier.price}/mo</p>
+                            </button>
+                          ))}
+                        </div>
+                        <p className="text-2xl font-bold text-amber-400 mt-3">{displayLabel}</p>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
@@ -230,14 +309,25 @@ export default function LandingPage() {
                     <span className="text-slate-400">Service</span>
                     <span className="text-white font-mono">{selected.label}</span>
                   </div>
-                  <div className="flex justify-between py-2 border-b border-white/5">
-                    <span className="text-slate-400">Ports</span>
-                    <span className="text-white font-mono">{ports}</span>
-                  </div>
-                  <div className="flex justify-between py-2 border-b border-white/5">
-                    <span className="text-slate-400">Per-Port Rate</span>
-                    <span className="text-white font-mono">${selected.price.toFixed(2)}/mo</span>
-                  </div>
+                  {selected.type === 'port' ? (
+                    <>
+                      <div className="flex justify-between py-2 border-b border-white/5">
+                        <span className="text-slate-400">Ports</span>
+                        <span className="text-white font-mono">{ports}</span>
+                      </div>
+                      <div className="flex justify-between py-2 border-b border-white/5">
+                        <span className="text-slate-400">Per-Port Rate</span>
+                        <span className="text-white font-mono">${selected.price.toFixed(2)}/mo</span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex justify-between py-2 border-b border-white/5">
+                      <span className="text-slate-400">Volume</span>
+                      <span className="text-white font-mono">
+                        {selected.id === 'blast' ? BLAST_TIERS[blastTier].volume : PRO_TIERS[proTier].volume}
+                      </span>
+                    </div>
+                  )}
                   <div className="flex justify-between py-2">
                     <span className="text-slate-400">Monthly Total</span>
                     <span className="text-cyan-400 font-bold font-mono">${monthlyCost}</span>
@@ -312,9 +402,10 @@ export default function LandingPage() {
             <div>
               <div className="flex items-center gap-2 mb-4">
                 <Radio className="w-5 h-5 text-cyan-400" />
-                <span className="font-bold">VPN.net</span>
+                <span className="font-bold">net2app.com</span>
               </div>
               <p className="text-xs text-slate-500">VoIP bandwidth optimization cloud platform.</p>
+              <p className="text-xs text-slate-600 mt-2">Powered by Tri Angle Trade Centre FZE LLC</p>
             </div>
             <div>
               <h4 className="text-sm font-semibold mb-3">Product</h4>
@@ -329,19 +420,21 @@ export default function LandingPage() {
               <div className="space-y-2 text-xs text-slate-400">
                 <a href="#" className="block hover:text-white transition-colors">Documentation</a>
                 <a href="#" className="block hover:text-white transition-colors">API Reference</a>
-                <a href="#" className="block hover:text-white transition-colors">Contact</a>
+                <Link to="/contact" className="block hover:text-white transition-colors">Contact</Link>
               </div>
             </div>
             <div>
               <h4 className="text-sm font-semibold mb-3">Legal</h4>
               <div className="space-y-2 text-xs text-slate-400">
-                <a href="#" className="block hover:text-white transition-colors">Terms of Service</a>
-                <a href="#" className="block hover:text-white transition-colors">Privacy Policy</a>
+                <Link to="/terms" className="block hover:text-white transition-colors">Terms of Service</Link>
+                <Link to="/privacy" className="block hover:text-white transition-colors">Privacy Policy</Link>
               </div>
             </div>
           </div>
           <div className="text-center text-xs text-slate-600 pt-8 border-t border-white/5">
-            © {new Date().getFullYear()} VPN.net Platform. All rights reserved.
+            © {new Date().getFullYear()} net2app.com. All rights reserved.<br />
+            Powered by Tri Angle Trade Centre FZE LLC · Registered in Ajman, UAE<br />
+            Contact: <a href="mailto:info@net2app.com" className="text-cyan-400 hover:text-cyan-300">info@net2app.com</a>
           </div>
         </div>
       </footer>

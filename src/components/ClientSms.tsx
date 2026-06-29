@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
 import { SMS_CHANNELS, SmsChannel } from '../types';
-import { MessageSquare, Send, Clock, CheckCircle, AlertCircle, Loader, DollarSign, Users } from 'lucide-react';
+import { MessageSquare, Send, Clock, CheckCircle, AlertCircle, Loader, DollarSign, Users, Shield } from 'lucide-react';
 
 export default function ClientSms() {
   const { smsGateways, smsRecords, addSmsRecord } = useData();
@@ -68,6 +69,26 @@ export default function ClientSms() {
           Send via SMS, SMPP, HTTP, Voice OTP, OTT, RCS, Flash SMS, WhatsApp & Telegram
         </p>
       </div>
+
+      {/* KYC Check — Trade License Required */}
+      {user && (!user.kycTradeLicense || user.kycTradeLicense !== 'approved') && (
+        <div className="bg-amber-600/10 border border-amber-500/30 rounded-2xl p-6">
+          <div className="flex items-center gap-4">
+            <div className="p-3 bg-amber-600/20 rounded-xl">
+              <Shield className="w-8 h-8 text-amber-400" />
+            </div>
+            <div className="flex-1">
+              <h3 className="text-lg font-semibold text-white">Verification Required</h3>
+              <p className="text-amber-200 text-sm mt-1">
+                SMS platform access requires a valid Trade License. Please submit your documents for verification.
+              </p>
+              <Link to="/portal/kyc" className="inline-flex items-center gap-1.5 mt-3 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-sm rounded-xl transition-all">
+                <Shield className="w-4 h-4" /> Submit Documents
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
 
       {!activeGateway ? (
         <div className="bg-amber-600/10 border border-amber-500/30 rounded-2xl p-8 text-center">

@@ -1,7 +1,8 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { SIPNumber, Carrier, WireGuardConfig, PortConfig, AsteriskConfig, SystemSettings, DashboardStats, Extension, OVHConfig, Tenant, CallRecord, CarrierRate, ServerIp, SmsGatewayConfig, SmsPricing, SmsRecord, SmsCampaign } from '../types';
+import { SIPNumber, Carrier, WireGuardConfig, PortConfig, AsteriskConfig, SystemSettings, DashboardStats, Extension, OVHConfig, Tenant, CallRecord, CarrierRate, ServerIp, SmsGatewayConfig, SmsPricing, SmsRecord, SmsCampaign, KycDocument, KycDocType, KycStatus } from '../types';
 
 interface DataContextType {
+  kycDocuments: KycDocument[]; addKycDocument: (userId: string, docType: KycDocType, fileName: string, fileData: string) => void; reviewKycDocument: (id: string, status: 'approved' | 'rejected', notes: string, reviewedBy: string) => void; getKycForUser: (userId: string) => KycDocument[]; getKycStatus: (userId: string) => { overall: KycStatus; tradeLicense: KycStatus; idDocument: KycStatus };
   tenants: Tenant[]; addTenant: (t: Omit<Tenant, 'id' | 'createdAt' | 'updatedAt'>) => void; updateTenant: (id: string, u: Partial<Tenant>) => void; deleteTenant: (id: string) => void;
   serverIps: ServerIp[]; addServerIp: (ip: Omit<ServerIp, 'id' | 'createdAt'>) => void; updateServerIp: (id: string, u: Partial<ServerIp>) => void; deleteServerIp: (id: string) => void;
   sipNumbers: SIPNumber[]; addSIPNumber: (n: Omit<SIPNumber, 'id' | 'createdAt' | 'updatedAt'>) => void; updateSIPNumber: (id: string, u: Partial<SIPNumber>) => void; deleteSIPNumber: (id: string) => void;
@@ -56,14 +57,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [smsPricing, setSmsP] = useState<SmsPricing[]>([]);
   const [smsRecords, setSmsR] = useState<SmsRecord[]>([]);
   const [smsCampaigns, setSmsC] = useState<SmsCampaign[]>([]);
+  const [kycDocuments, setKycDocs] = useState<KycDocument[]>([]);
 
   useEffect(() => {
     const saved = localStorage.getItem('iptsp_data_v3');
-    if (saved) { try { const d = JSON.parse(saved); setTenants(d.tenants||[]); setServerIps(d.serverIps||[]); setSip(d.sipNumbers||[]); setCar(d.carriers||[]); setCRates(d.carrierRates||[]); setCalls(d.callRecords||[]); setWG(d.wg||[]); setPort(d.port||[]); setAst(d.ast||[]); setExt(d.ext||[]); setOVH(d.ovh||null); setSettings(d.settings||null); setSmsG(d.smsGateways||[]); setSmsP(d.smsPricing||[]); setSmsR(d.smsRecords||[]); setSmsC(d.smsCampaigns||[]); } catch { initDefaults(); } }
+    if (saved) { try { const d = JSON.parse(saved); setTenants(d.tenants||[]); setServerIps(d.serverIps||[]); setSip(d.sipNumbers||[]); setCar(d.carriers||[]); setCRates(d.carrierRates||[]); setCalls(d.callRecords||[]); setWG(d.wg||[]); setPort(d.port||[]); setAst(d.ast||[]); setExt(d.ext||[]); setOVH(d.ovh||null); setSettings(d.settings||null); setSmsG(d.smsGateways||[]); setSmsP(d.smsPricing||[]); setSmsR(d.smsRecords||[]); setSmsC(d.smsCampaigns||[]); setKycDocs(d.kycDocuments||[]); } catch { initDefaults(); } }
     else initDefaults();
   }, []);
 
-  useEffect(() => { localStorage.setItem('iptsp_data_v3', JSON.stringify({ tenants, serverIps, sipNumbers, carriers, carrierRates, callRecords, wg:wireGuardConfigs, port:portConfigs, ast:asteriskConfigs, ext:extensions, ovh:ovhConfig, settings, smsGateways, smsPricing, smsRecords, smsCampaigns })); }, [tenants, serverIps, sipNumbers, carriers, carrierRates, callRecords, wireGuardConfigs, portConfigs, asteriskConfigs, extensions, ovhConfig, settings, smsGateways, smsPricing, smsRecords, smsCampaigns]);
+  useEffect(() => { localStorage.setItem('iptsp_data_v3', JSON.stringify({ tenants, serverIps, sipNumbers, carriers, carrierRates, callRecords, wg:wireGuardConfigs, port:portConfigs, ast:asteriskConfigs, ext:extensions, ovh:ovhConfig, settings, smsGateways, smsPricing, smsRecords, smsCampaigns, kycDocuments })); }, [tenants, serverIps, sipNumbers, carriers, carrierRates, callRecords, wireGuardConfigs, portConfigs, asteriskConfigs, extensions, ovhConfig, settings, smsGateways, smsPricing, smsRecords, smsCampaigns, kycDocuments]);
 
   const initDefaults = () => {
     const t1 = 't1', t2 = 't2', t3 = 't3';
@@ -82,7 +84,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       { id: gid(), ip: BD_RELAY, label: 'BD Relay VPS', type: 'secondary', assignedTenantId: null, portSip: 5080, portWg: 51820, status: 'active', maxTenants: 10, currentTenants: 1, createdAt: now() },
     ]);
 
-    setSettings({ id:'1', bangladeshDefaultPort:5080, indiaDefaultPort:5060, wireGuardServerIp:OVH_MAIN, asteriskServerIp:OVH_MAIN, adminEmail:'admin@iptsp.local', timezone:'Asia/Dhaka', sessionTimeout:3600 });
+    setSettings({ id:'1', bangladeshDefaultPort:5080, indiaDefaultPort:5060, wireGuardServerIp:OVH_MAIN, asteriskServerIp:OVH_MAIN, adminEmail:'info@net2app.com', timezone:'Asia/Dhaka', sessionTimeout:3600 });
 
     // WireGuard — OVH is the SERVER, BD and IN are CLIENTS
     setWG([
@@ -187,6 +189,30 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const updateSmsCampaign = (id:string, u:Partial<SmsCampaign>) => setSmsC(p=>p.map(c=>c.id===id?{...c,...u,updatedAt:now()}:c));
   const deleteSmsCampaign = (id:string) => setSmsC(p=>p.filter(c=>c.id!==id));
 
+  // ── KYC ──
+  const addKycDocument = (userId: string, docType: KycDocType, fileName: string, fileData: string) => {
+    setKycDocs(prev => [...prev, {
+      id: gid(), userId, docType, fileName, fileData,
+      status: 'pending', submittedAt: now(),
+    }]);
+  };
+  const reviewKycDocument = (id: string, status: 'approved' | 'rejected', notes: string, reviewedBy: string) => {
+    setKycDocs(prev => prev.map(d => d.id === id ? { ...d, status, notes, reviewedAt: now(), reviewedBy } : d));
+  };
+  const getKycForUser = (userId: string) => kycDocuments.filter(d => d.userId === userId);
+  const getKycStatus = (userId: string) => {
+    const userDocs = kycDocuments.filter(d => d.userId === userId);
+    const tradeLicense = userDocs.find(d => d.docType === 'trade_license');
+    const idDocument = userDocs.find(d => d.docType === 'id_document');
+    const hasPending = userDocs.some(d => d.status === 'pending');
+    const allApproved = userDocs.length > 0 && userDocs.every(d => d.status === 'approved');
+    return {
+      overall: userDocs.length === 0 ? 'not_submitted' as KycStatus : hasPending ? 'pending' as KycStatus : allApproved ? 'approved' as KycStatus : 'rejected' as KycStatus,
+      tradeLicense: (tradeLicense?.status || 'not_submitted') as KycStatus,
+      idDocument: (idDocument?.status || 'not_submitted') as KycStatus,
+    };
+  };
+
   const stats: DashboardStats = {
     totalNumbers: sipNumbers.length, activeNumbers: sipNumbers.filter(n=>n.status==='active').length,
     totalCarriers: carriers.length, activeCarriers: carriers.filter(c=>c.status==='active').length,
@@ -200,7 +226,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <DataContext.Provider value={{ tenants, addTenant, updateTenant, deleteTenant, serverIps, addServerIp, updateServerIp, deleteServerIp, sipNumbers, addSIPNumber, updateSIPNumber, deleteSIPNumber, carriers, addCarrier, updateCarrier, deleteCarrier, carrierRates, addCarrierRate, updateCarrierRate, deleteCarrierRate, callRecords, addCallRecord, wireGuardConfigs, addWireGuardConfig, updateWireGuardConfig, deleteWireGuardConfig, portConfigs, addPortConfig, updatePortConfig, deletePortConfig, asteriskConfigs, addAsteriskConfig, updateAsteriskConfig, deleteAsteriskConfig, extensions, addExtension, updateExtension, deleteExtension, ovhConfig, updateOVHConfig, settings, updateSettings, smsGateways, addSmsGateway, updateSmsGateway, deleteSmsGateway, smsPricing, addSmsPricing, updateSmsPricing, deleteSmsPricing, smsRecords, addSmsRecord, smsCampaigns, addSmsCampaign, updateSmsCampaign, deleteSmsCampaign, stats, refreshStats:()=>{} }}>
+    <DataContext.Provider value={{ tenants, addTenant, updateTenant, deleteTenant, serverIps, addServerIp, updateServerIp, deleteServerIp, sipNumbers, addSIPNumber, updateSIPNumber, deleteSIPNumber, carriers, addCarrier, updateCarrier, deleteCarrier, carrierRates, addCarrierRate, updateCarrierRate, deleteCarrierRate, callRecords, addCallRecord, wireGuardConfigs, addWireGuardConfig, updateWireGuardConfig, deleteWireGuardConfig, portConfigs, addPortConfig, updatePortConfig, deletePortConfig, asteriskConfigs, addAsteriskConfig, updateAsteriskConfig, deleteAsteriskConfig, extensions, addExtension, updateExtension, deleteExtension, ovhConfig, updateOVHConfig, settings, updateSettings, smsGateways, addSmsGateway, updateSmsGateway, deleteSmsGateway, smsPricing, addSmsPricing, updateSmsPricing, deleteSmsPricing, smsRecords, addSmsRecord, smsCampaigns, addSmsCampaign, updateSmsCampaign, deleteSmsCampaign, kycDocuments, addKycDocument, reviewKycDocument, getKycForUser, getKycStatus, stats, refreshStats:()=>{} }}>
       {children}
     </DataContext.Provider>
   );

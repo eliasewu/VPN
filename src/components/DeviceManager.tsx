@@ -166,7 +166,7 @@ export default function DeviceManager() {
           </div>
           <h3 className="text-xl font-semibold text-white mb-2">No Devices Registered</h3>
           <p className="text-slate-400 max-w-md mx-auto">
-            Devices will appear here when clients boot the VPN.net ISO and the registration agent
+            Devices will appear here when clients boot the net2app.com ISO and the registration agent
             calls home. Make sure the Kamailio API server is running.
           </p>
         </div>
@@ -271,7 +271,7 @@ export default function DeviceManager() {
           <div>
             <h3 className="text-lg font-semibold text-white mb-1">How Device Registration Works</h3>
             <ol className="text-sm text-slate-300 space-y-1 list-decimal list-inside">
-              <li>Client burns the VPN.net ISO to USB and boots the device</li>
+              <li>Client burns the net2app.com ISO to USB and boots the device</li>
               <li>The <code className="font-mono text-cyan-300 bg-black/30 px-1 rounded">vpnnet-agent.sh</code> script starts automatically via systemd</li>
               <li>Agent detects MAC address → registers via <code className="font-mono text-cyan-300 bg-black/30 px-1 rounded">POST /api/device/register</code></li>
               <li>Server assigns a WireGuard IP from the <code className="font-mono text-cyan-300 bg-black/30 px-1 rounded">10.0.0.0/24</code> subnet</li>

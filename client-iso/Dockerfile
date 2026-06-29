@@ -1,12 +1,12 @@
 # ═══════════════════════════════════════════════════════════
-#  VPN.net ISO Builder — Build Environment
-#  Build: docker build -t vpnnet-iso-builder .
-#  Run:   docker run --privileged -v $(pwd)/builds:/builds vpnnet-iso-builder
+#  net2app.com ISO Builder — Build Environment
+#  Build: docker build -t net2app-iso-builder .
+#  Run:   docker run --privileged -v $(pwd)/builds:/builds net2app-iso-builder
 # ═══════════════════════════════════════════════════════════
 FROM debian:bookworm-slim
 
-LABEL maintainer="VPN.net Team"
-LABEL description="VPN.net ISO Builder — cross-compile client ISOs for PC, RPi, and Router"
+LABEL maintainer="net2app.com Team"
+LABEL description="net2app.com ISO Builder — cross-compile client ISOs for PC, RPi, and Router"
 
 # ── Install build dependencies ──
 RUN apt-get update && apt-get install -y --no-install-recommends \

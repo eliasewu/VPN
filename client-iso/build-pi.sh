@@ -1,6 +1,6 @@
 #!/bin/bash
 # ═══════════════════════════════════════════════════════════
-#  VPN.net Raspberry Pi Image Builder (ARM64)
+#  net2app.com Raspberry Pi Image Builder (ARM64)
 #  Uses debootstrap + Raspberry Pi kernel + firmware
 # ═══════════════════════════════════════════════════════════
 set -euo pipefail
@@ -9,9 +9,10 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 BUILD_DIR="$SCRIPT_DIR/builds/raspberry-pi"
 ROOTFS="$BUILD_DIR/rootfs"
 OVERLAY="$SCRIPT_DIR/rootfs-overlay"
-OUTPUT_IMG="$SCRIPT_DIR/builds/vpnnet-rpi.img"
-BOOT_SIZE="256M"
-ROOT_SIZE="2G"
+OUTPUT_IMG="$SCRIPT_DIR/builds/net2app-rpi.img"
+BOOT_SIZE_MB=256
+ROOT_SIZE_MB=2048
+TOTAL_SIZE_MB=$((BOOT_SIZE_MB + ROOT_SIZE_MB))
 
 log()  { echo "[$(date '+%H:%M:%S')] $*"; }
 die()  { echo "FATAL: $*"; exit 1; }
@@ -37,7 +38,7 @@ stage_debootstrap() {
 
   debootstrap --arch=arm64 \
     --foreign \
-    --include="wireguard-tools,openresolv,curl,ca-certificates,iproute2,iptables,isc-dhcp-client,systemd,systemd-sysv,dbus,fake-hwclock,rng-tools" \
+    --include="wireguard-tools,openresolv,curl,ca-certificates,iproute2,iptables,isc-dhcp-client,systemd,systemd-sysv,dbus,fake-hwclock" \
     bookworm "$ROOTFS" http://deb.debian.org/debian
 
   # Copy qemu static binary
@@ -82,7 +83,7 @@ CMDLINE
 
 stage_configure() {
   log "=== System configuration ==="
-  echo "vpnnet-rpi" > "$ROOTFS/etc/hostname"
+  echo "net2app-rpi" > "$ROOTFS/etc/hostname"
 
   # Network - DHCP
   cat > "$ROOTFS/etc/network/interfaces" << 'NET'
@@ -97,7 +98,7 @@ NET
   ln -sf /etc/systemd/system/vpnnet-agent.service \
     "$ROOTFS/etc/systemd/system/multi-user.target.wants/vpnnet-agent.service"
 
-  echo "root:vpnnet" | chroot "$ROOTFS" chpasswd
+  echo "root:net2app" | chroot "$ROOTFS" chpasswd
   echo "nameserver 8.8.8.8" > "$ROOTFS/etc/resolv.conf"
   log "✅ System configured"
 }
@@ -116,12 +117,12 @@ stage_image() {
   rm -f "$OUTPUT_IMG"
 
   # Create sparse image
-  truncate -s $((BOOT_SIZE + ROOT_SIZE)) "$OUTPUT_IMG"
+  truncate -s ${TOTAL_SIZE_MB}M "$OUTPUT_IMG"
 
   # Partition
   parted -s "$OUTPUT_IMG" mklabel msdos
-  parted -s "$OUTPUT_IMG" mkpart primary fat32 1MiB "$BOOT_SIZE"
-  parted -s "$OUTPUT_IMG" mkpart primary ext4 "$BOOT_SIZE" 100%
+  parted -s "$OUTPUT_IMG" mkpart primary fat32 1MiB ${BOOT_SIZE_MB}MiB
+  parted -s "$OUTPUT_IMG" mkpart primary ext4 ${BOOT_SIZE_MB}MiB 100%
 
   # Loop device
   LOOP=$(losetup -fP --show "$OUTPUT_IMG")
@@ -132,24 +133,24 @@ stage_image() {
   mkfs.ext4 -L VPNNET_ROOT "${LOOP}p2"
 
   # Mount and copy
-  mkdir -p /mnt/vpnnet-boot /mnt/vpnnet-root
-  mount "${LOOP}p1" /mnt/vpnnet-boot
-  mount "${LOOP}p2" /mnt/vpnnet-root
+  mkdir -p /mnt/net2app-boot /mnt/net2app-root
+  mount "${LOOP}p1" /mnt/net2app-boot
+  mount "${LOOP}p2" /mnt/net2app-root
 
-  rsync -a "$ROOTFS/boot/firmware/" /mnt/vpnnet-boot/
-  rsync -a "$ROOTFS/" /mnt/vpnnet-root/ --exclude=boot
+  rsync -a "$ROOTFS/boot/firmware/" /mnt/net2app-boot/
+  rsync -a "$ROOTFS/" /mnt/net2app-root/ --exclude=boot
 
   # Cleanup
-  umount /mnt/vpnnet-boot /mnt/vpnnet-root
+  umount /mnt/net2app-boot /mnt/net2app-root
   losetup -d "$LOOP"
-  rmdir /mnt/vpnnet-boot /mnt/vpnnet-root
+  rmdir /mnt/net2app-boot /mnt/net2app-root
 
   log "✅ Image created: $OUTPUT_IMG"
   ls -lh "$OUTPUT_IMG"
 }
 
 echo "═══════════════════════════════════════════════════"
-echo "  VPN.net Raspberry Pi Image Builder v1.0.0"
+echo "  net2app.com Raspberry Pi Image Builder v1.0.0"
 echo "═══════════════════════════════════════════════════"
 
 check_deps

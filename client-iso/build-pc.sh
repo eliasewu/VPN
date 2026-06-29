@@ -1,6 +1,6 @@
 #!/bin/bash
 # ═══════════════════════════════════════════════════════════
-#  VPN.net PC/Server ISO Builder (x86_64)
+#  net2app.com PC/Server ISO Builder (x86_64)
 #  Uses debootstrap + squashfs + isolinux
 # ═══════════════════════════════════════════════════════════
 set -euo pipefail
@@ -9,10 +9,10 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 BUILD_DIR="$SCRIPT_DIR/builds/pc-x86_64"
 ROOTFS="$BUILD_DIR/rootfs"
 OVERLAY="$SCRIPT_DIR/rootfs-overlay"
-OUTPUT_ISO="$SCRIPT_DIR/builds/vpnnet-pc-x86_64.iso"
+OUTPUT_ISO="$SCRIPT_DIR/builds/net2app-pc-x86_64.iso"
 
 # Config
-OS_NAME="VPN.net Client"
+OS_NAME="net2app Client"
 OS_VERSION="1.0.0"
 DEBIAN_RELEASE="bookworm"
 KERNEL_PKG="linux-image-amd64"
@@ -50,10 +50,10 @@ stage_configure() {
   log "=== Stage 2: System configuration ==="
 
   # Set hostname
-  echo "vpnnet-client" > "$ROOTFS/etc/hostname"
+  echo "net2app-client" > "$ROOTFS/etc/hostname"
   cat > "$ROOTFS/etc/hosts" << 'HOSTS'
 127.0.0.1 localhost
-127.0.1.1 vpnnet-client
+127.0.1.1 net2app-client
 HOSTS
 
   # Network - DHCP on first ethernet
@@ -72,15 +72,15 @@ NET
   echo "nameserver 8.8.8.8" > "$ROOTFS/etc/resolv.conf"
   echo "nameserver 1.1.1.1" >> "$ROOTFS/etc/resolv.conf"
 
-  # Set root password (default: vpnnet)
-  chroot "$ROOTFS" bash -c "echo 'root:vpnnet' | chpasswd"
+  # Set root password (default: net2app)
+  chroot "$ROOTFS" bash -c "echo 'root:net2app' | chpasswd"
 
   log "✅ System configured"
 }
 
 # ── Stage 3: Inject overlay ──
 stage_overlay() {
-  log "=== Stage 3: Inject VPN.net overlay files ==="
+  log "=== Stage 3: Inject net2app overlay files ==="
   if [ -d "$OVERLAY" ]; then
     cp -rv "$OVERLAY"/* "$ROOTFS/"
     log "✅ Overlay injected"
@@ -107,9 +107,9 @@ stage_iso() {
 
   # isolinux config
   cat > "$iso_dir/isolinux/isolinux.cfg" << 'CFG'
-default vpnnet
-label vpnnet
-  menu label ^VPN.net Client
+default net2app
+label net2app
+  menu label ^net2app Client
   kernel /live/vmlinuz
   append initrd=/live/initrd.img boot=live quiet splash
 CFG
@@ -161,7 +161,7 @@ trap cleanup EXIT
 #  MAIN
 # ═══════════════════════════════════════════════════════════
 echo "═══════════════════════════════════════════════════"
-echo "  VPN.net PC/Server ISO Builder v$OS_VERSION"
+echo "  net2app.com PC/Server ISO Builder v$OS_VERSION"
 echo "═══════════════════════════════════════════════════"
 
 check_deps

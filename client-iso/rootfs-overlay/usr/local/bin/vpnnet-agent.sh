@@ -1,6 +1,6 @@
 #!/bin/bash
 # ═══════════════════════════════════════════════════════════
-#  VPN.net Client Agent
+#  net2app.com Client Agent
 #  v1.0.0 — Auto-register device, download config, start VPN
 # ═══════════════════════════════════════════════════════════
 
@@ -152,7 +152,7 @@ heartbeat_loop() {
 # ═══════════════════════════════════════════════════════════
 
 log "═══════════════════════════════════════════════════"
-log "  VPN.net Client Agent v$AGENT_VERSION starting"
+log "  net2app.com Client Agent v$AGENT_VERSION starting"
 log "═══════════════════════════════════════════════════"
 
 detect_hardware

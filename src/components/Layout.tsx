@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
-import { LayoutDashboard, Phone, Server, Shield, Activity, Settings, Menu, X, LogOut, User, Building2, PhoneCall, DollarSign, Radio, Globe, MessageSquare, Monitor } from 'lucide-react';
+import { LayoutDashboard, Phone, Server, Shield, Activity, Settings, Menu, X, LogOut, User, Building2, PhoneCall, DollarSign, Radio, Globe, MessageSquare, Monitor, Map } from 'lucide-react';
+import ConnectionStatus from './ConnectionStatus';
 
 const A = '/admin';
 const superNav = [
@@ -19,7 +20,10 @@ const superNav = [
   { path: `${A}/ports`, label: 'Port Scanner', icon: Radio },
   { path: `${A}/ovh`, label: 'OVH Relay', icon: Globe },
   { path: `${A}/sms`, label: '📱 SMS', icon: MessageSquare },
+  { path: `${A}/kyc`, label: '🛡️ KYC', icon: Shield },
+  { path: `${A}/promotions`, label: '🎯 Promotions', icon: Shield },
   { path: `${A}/settings`, label: 'Settings', icon: Settings },
+  { path: `${A}/site-map`, label: 'Site Map', icon: Map },
 ];
 
 const tenantNav = [
@@ -31,6 +35,7 @@ const tenantNav = [
   { path: `${A}/calls`, label: 'Call Records', icon: Activity },
   { path: `${A}/ports`, label: 'Port Scanner', icon: Radio },
   { path: `${A}/sms`, label: '📱 SMS', icon: MessageSquare },
+  { path: `${A}/kyc`, label: '🛡️ KYC', icon: Shield },
   { path: `${A}/settings`, label: 'Settings', icon: Settings },
 ];
 
@@ -101,6 +106,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 Viewing: {tenants.find(t=>t.id===activeTenantId)?.name || activeTenantId}
               </div>
             )}
+            <ConnectionStatus />
             <button onClick={logout} className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-red-600/20 hover:bg-red-600/30 border border-red-500/30 rounded-xl text-red-300 hover:text-red-200 transition-all">
               <LogOut className="w-5 h-5" /> Sign Out
             </button>

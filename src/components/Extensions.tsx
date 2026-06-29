@@ -1,16 +1,106 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
 import { Extension } from '../types';
-import { Plus, Edit2, Trash2, Copy, Check, Search, X, Phone, Key, User, Network, Server } from 'lucide-react';
+import { Plus, Edit2, Trash2, Copy, Check, Search, X, Phone, Key, User, Network, Server, Clock, RefreshCcw, WifiOff, Users, Activity, Globe, Zap } from 'lucide-react';
+import { useWebSocket } from '../contexts/WebSocketContext';
+
+const API_BASE = window.location.port === '5173'
+  ? 'http://localhost:3001'
+  : `${window.location.protocol}//${window.location.hostname}:3001`;
+
+interface KamailioSubscriber {
+  id: number;
+  username: string;
+  domain: string;
+  password: string;
+  ha1?: string;
+  ha1b?: string;
+  email_address?: string;
+  registered: boolean;
+  lastSeen: string;
+  ip: string;
+  transport: string;
+  userAgent: string;
+}
 
 export default function Extensions() {
   const { extensions, addExtension, updateExtension, deleteExtension, settings } = useData();
   const { user, activeTenantId } = useAuth();
   const tid = user?.tenantId || activeTenantId || '';
 
-  // Add useAuth import
-  // Fix addExtension to include tenantId
+  // ──── Kamailio subscriber state ────
+  const [kamSubscribers, setKamSubscribers] = useState<KamailioSubscriber[]>([]);
+  const [kamTotal, setKamTotal] = useState(0);
+  const [kamRegistered, setKamRegistered] = useState(0);
+  const [apiOnline, setApiOnline] = useState<boolean | null>(null);
+  const [autoRefresh, setAutoRefresh] = useState(true);
+  const [countdown, setCountdown] = useState(30);
+  const [serverTime, setServerTime] = useState('');
+  const [subscriberSearch, setSubscriberSearch] = useState('');
+
+  const fetchSubscribers = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/kamailio/subscribers`);
+      if (!res.ok) throw new Error('API error');
+      const data = await res.json();
+      setKamSubscribers(data.subscribers || []);
+      setKamTotal(data.count || 0);
+      setKamRegistered(data.registered || 0);
+      setApiOnline(true);
+    } catch {
+      setApiOnline(false);
+    }
+  };
+
+  // WebSocket for real-time updates
+  const { isConnected, on } = useWebSocket();
+  const [wsIndicator, setWsIndicator] = useState<'live' | 'polling'>('polling');
+
+  // Clock
+  useEffect(() => {
+    const tick = () => setServerTime(new Date().toUTCString().replace('GMT', 'UTC'));
+    tick();
+    const iv = setInterval(tick, 1000);
+    return () => clearInterval(iv);
+  }, []);
+
+  // WebSocket real-time subscriptions
+  useEffect(() => {
+    if (isConnected) setWsIndicator('live');
+    else setWsIndicator('polling');
+
+    const unsubLost = on('connection:lost', () => setWsIndicator('polling'));
+    const unsub = on('subscribers:update', (data: { count: number; registered: number }) => {
+      if (typeof data.count === 'number') {
+        setKamTotal(data.count);
+        setKamRegistered(data.registered);
+        setWsIndicator('live');
+      }
+    });
+    return () => { unsubLost(); unsub(); };
+  }, [isConnected, on]);
+
+  // Initial load + auto-refresh
+  useEffect(() => {
+    fetchSubscribers();
+  }, []);
+
+  useEffect(() => {
+    if (!autoRefresh) return;
+    const interval = setInterval(fetchSubscribers, 30000);
+    const countdownIv = setInterval(() => setCountdown(c => Math.max(0, c - 1)), 1000);
+    return () => { clearInterval(interval); clearInterval(countdownIv); };
+  }, [autoRefresh]);
+
+  const handleRefresh = () => { fetchSubscribers(); setCountdown(30); };
+
+  const filteredKamSubscribers = kamSubscribers.filter(s =>
+    !subscriberSearch || s.username.toLowerCase().includes(subscriberSearch.toLowerCase()) ||
+    s.domain.toLowerCase().includes(subscriberSearch.toLowerCase())
+  );
+
+  // ═══════ Modal State ═══════
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<Extension | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
@@ -90,14 +180,67 @@ max_contacts=${ext.maxContacts}
 
   return (
     <div className="space-y-6">
+      {/* API Offline Banner */}
+      {apiOnline === false && (
+        <div className="flex items-center justify-between px-4 py-3 bg-amber-500/10 border border-amber-500/20 rounded-xl">
+          <div className="flex items-center gap-3">
+            <WifiOff className="w-5 h-5 text-amber-400" />
+            <div>
+              <p className="text-sm font-medium text-amber-300">API offline — showing local extensions only</p>
+              <p className="text-xs text-amber-400/60 font-mono">{API_BASE}</p>
+            </div>
+          </div>
+          <button onClick={handleRefresh} className="px-3 py-1.5 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 text-amber-300 text-xs font-medium rounded-lg transition-colors">
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-white mb-2">📞 Extensions</h1>
-          <p className="text-blue-200">Internal extensions for making and receiving calls through IPTSP</p>
+          <h1 className="text-3xl font-bold text-white mb-2">📞 SIP Registration</h1>
+          <p className="text-blue-200">Manage SIP extensions and view real-time Kamailio subscriber registrations</p>
         </div>
-        <button onClick={() => openModal()} className="flex items-center gap-2 px-6 py-3 bg-cyan-600 hover:bg-cyan-700 text-white font-medium rounded-xl transition-all shadow-lg shadow-cyan-500/30">
-          <Plus className="w-5 h-5" /> Add Extension
-        </button>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 px-3 py-2 bg-white/10 border border-white/20 rounded-xl">
+            {wsIndicator === 'live' ? (
+              <><Zap className="w-3 h-3 text-emerald-400 animate-pulse" /><span className="text-[11px] text-emerald-400">Live</span></>
+            ) : (
+              <><div className={`w-2 h-2 rounded-full ${autoRefresh ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`} />
+              <span className="text-[11px] text-slate-400">Auto-refresh {autoRefresh ? `in ${countdown}s` : 'off'}</span></>
+            )}
+            <button onClick={() => setAutoRefresh(!autoRefresh)} className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors ${autoRefresh ? 'bg-emerald-500/15 text-emerald-300' : 'bg-white/5 text-slate-500 hover:text-white'}`}>
+              {autoRefresh ? 'ON' : 'OFF'}
+            </button>
+            <button onClick={handleRefresh} className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white transition-colors" title="Refresh now">
+              <RefreshCcw className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="flex items-center gap-2 px-4 py-2 bg-white/10 border border-white/20 rounded-xl">
+            <Clock className="w-4 h-4 text-cyan-400" />
+            <span className="text-xs text-slate-300 font-mono">{serverTime}</span>
+          </div>
+          <button onClick={() => openModal()} className="flex items-center gap-2 px-6 py-3 bg-cyan-600 hover:bg-cyan-700 text-white font-medium rounded-xl transition-all shadow-lg shadow-cyan-500/30">
+            <Plus className="w-5 h-5" /> Add Extension
+          </button>
+        </div>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        {[
+          { label: 'Local Extensions', value: `${extensions.length}`, sub: `${extensions.filter(e => e.status === 'active').length} active`, color: 'text-cyan-400', icon: <Phone className="w-4 h-4" /> },
+          { label: 'Kamailio Subscribers', value: `${kamTotal}`, sub: `${kamRegistered} registered`, color: 'text-violet-400', icon: <Users className="w-4 h-4" /> },
+          { label: 'Active Registrations', value: `${kamRegistered}`, sub: `of ${kamTotal} total`, color: 'text-emerald-400', icon: <Activity className="w-4 h-4" /> },
+          { label: 'API Status', value: apiOnline === null ? '—' : apiOnline ? 'Online' : 'Offline', sub: apiOnline ? 'Kamailio DB connected' : 'Using local data', color: apiOnline ? 'text-emerald-400' : 'text-red-400', icon: apiOnline ? <Globe className="w-4 h-4" /> : <WifiOff className="w-4 h-4" /> },
+        ].map(s => (
+          <div key={s.label} className="bg-white/10 backdrop-blur-sm border border-white/20 rounded-2xl p-4">
+            <div className="flex items-center gap-2 mb-2"><div className={s.color}>{s.icon}</div><p className="text-[11px] text-slate-500 uppercase tracking-wider">{s.label}</p></div>
+            <p className={`text-2xl font-bold font-mono ${s.color}`}>{s.value}</p>
+            <p className="text-[11px] text-slate-500 mt-1">{s.sub}</p>
+          </div>
+        ))}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -195,6 +338,80 @@ max_contacts=${ext.maxContacts}
           </table>
         </div>
       </div>
+
+      {/* ═══════ Kamailio Subscribers Section ═══════ */}
+      {apiOnline !== null && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold text-white flex items-center gap-2">
+                <Globe className="w-5 h-5 text-violet-400" /> Kamailio Registered Subscribers
+              </h2>
+              <p className="text-sm text-slate-400">Real-time subscriber data from the Kamailio SIP server</p>
+            </div>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-violet-300" />
+              <input type="text" value={subscriberSearch} onChange={e => setSubscriberSearch(e.target.value)}
+                placeholder="Search username or domain..."
+                className="pl-9 pr-4 py-2 bg-white/10 border border-white/20 rounded-xl text-white text-xs placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-violet-500 w-64 transition-all" />
+            </div>
+          </div>
+
+          <div className="bg-white/10 backdrop-blur-lg rounded-2xl border border-white/20 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-white/5">
+                  <tr>
+                    <th className="px-5 py-3 text-left text-[11px] text-slate-500 uppercase tracking-wider font-medium">Username</th>
+                    <th className="px-5 py-3 text-left text-[11px] text-slate-500 uppercase tracking-wider font-medium">Domain</th>
+                    <th className="px-5 py-3 text-left text-[11px] text-slate-500 uppercase tracking-wider font-medium">Status</th>
+                    <th className="px-5 py-3 text-left text-[11px] text-slate-500 uppercase tracking-wider font-medium">IP Address</th>
+                    <th className="px-5 py-3 text-left text-[11px] text-slate-500 uppercase tracking-wider font-medium">Transport</th>
+                    <th className="px-5 py-3 text-left text-[11px] text-slate-500 uppercase tracking-wider font-medium">User Agent</th>
+                    <th className="px-5 py-3 text-left text-[11px] text-slate-500 uppercase tracking-wider font-medium">Last Seen</th>
+                    <th className="px-5 py-3 text-left text-[11px] text-slate-500 uppercase tracking-wider font-medium">Email</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/10">
+                  {filteredKamSubscribers.length === 0 ? (
+                    <tr><td colSpan={8} className="px-5 py-12 text-center text-slate-500">
+                      <Users className="w-10 h-10 mx-auto mb-3 opacity-50" />
+                      <p>{kamTotal === 0 ? 'No subscribers found in Kamailio database' : 'No matching subscribers'}</p>
+                      <p className="text-xs mt-1 text-slate-600">Subscribers are synced from the Kamailio SQLite database</p>
+                    </td></tr>
+                  ) : filteredKamSubscribers.map(sub => (
+                    <tr key={sub.id} className="hover:bg-white/5 transition-colors">
+                      <td className="px-5 py-3"><span className="font-mono text-white text-sm">{sub.username}</span></td>
+                      <td className="px-5 py-3"><span className="text-slate-300 font-mono text-xs">{sub.domain}</span></td>
+                      <td className="px-5 py-3">
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${sub.registered ? 'bg-emerald-500/15 border-emerald-500/25 text-emerald-300' : 'bg-slate-500/15 border-slate-500/25 text-slate-400'}`}>
+                          <div className={`w-1.5 h-1.5 rounded-full ${sub.registered ? 'bg-emerald-400' : 'bg-slate-500'}`} />
+                          {sub.registered ? 'Registered' : 'Unregistered'}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3"><span className="text-slate-300 font-mono text-xs">{sub.ip || '—'}</span></td>
+                      <td className="px-5 py-3">
+                        <span className={`px-2 py-0.5 rounded-md text-[11px] font-medium border ${sub.transport === 'tls' ? 'bg-violet-500/10 border-violet-500/20 text-violet-300' : sub.transport === 'tcp' ? 'bg-cyan-500/10 border-cyan-500/20 text-cyan-300' : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300'}`}>
+                          {sub.transport?.toUpperCase() || 'UDP'}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3"><span className="text-slate-400 text-xs">{sub.userAgent || '—'}</span></td>
+                      <td className="px-5 py-3"><span className="text-slate-400 text-xs">{sub.lastSeen}</span></td>
+                      <td className="px-5 py-3"><span className="text-slate-500 text-xs">{sub.email_address || '—'}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex items-center justify-between px-5 py-3 border-t border-white/10">
+              <p className="text-xs text-slate-500">
+                Showing {filteredKamSubscribers.length} of {kamTotal} Kamailio subscribers
+                {kamRegistered > 0 && <span className="text-emerald-400 ml-2">· {kamRegistered} currently registered</span>}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
